@@ -1,0 +1,32 @@
+# 05 · SNS — chạy lần lượt từng dòng
+export AWS_PROFILE=localstack
+
+# 1. Tạo topic
+TOPIC=$(aws sns create-topic --name demo-orders --query TopicArn --output text)
+
+# 2. Tạo 2 queue subscriber và lấy ARN
+ALL_URL=$(aws sqs create-queue --queue-name demo-orders-all --query QueueUrl --output text)
+BIG_URL=$(aws sqs create-queue --queue-name demo-orders-big --query QueueUrl --output text)
+ALL_ARN=$(aws sqs get-queue-attributes --queue-url "$ALL_URL" --attribute-names QueueArn --query Attributes.QueueArn --output text)
+BIG_ARN=$(aws sqs get-queue-attributes --queue-url "$BIG_URL" --attribute-names QueueArn --query Attributes.QueueArn --output text)
+
+# 3. (AWS thật bắt buộc) queue policy cho phép topic gửi vào — xem demo.sh, hàm make_queue
+
+# 4. Subscribe: queue all nhận mọi thứ, queue big chỉ nhận tier=big
+aws sns subscribe --topic-arn "$TOPIC" --protocol sqs --notification-endpoint "$ALL_ARN" --attributes RawMessageDelivery=true
+aws sns subscribe --topic-arn "$TOPIC" --protocol sqs --notification-endpoint "$BIG_ARN" --attributes '{"RawMessageDelivery":"true","FilterPolicy":"{\"tier\":[\"big\"]}"}'
+aws sns list-subscriptions-by-topic --topic-arn "$TOPIC"
+
+# 5. Publish 1 đơn nhỏ, 1 đơn lớn
+aws sns publish --topic-arn "$TOPIC" --message '{"order":"A1","total":50000}' --message-attributes '{"tier":{"DataType":"String","StringValue":"small"}}'
+aws sns publish --topic-arn "$TOPIC" --message '{"order":"A2","total":5000000}' --message-attributes '{"tier":{"DataType":"String","StringValue":"big"}}'
+
+# 6. Kiểm tra: all có 2 message, big chỉ có đơn lớn
+aws sqs receive-message --queue-url "$ALL_URL" --wait-time-seconds 3 --max-number-of-messages 10 --query 'Messages[].Body' --output text
+aws sqs receive-message --queue-url "$BIG_URL" --wait-time-seconds 3 --max-number-of-messages 10 --query 'Messages[].Body' --output text
+
+# Dọn dẹp — đã comment để chạy cả file không xoá mất resource.
+# Muốn xoá: bỏ dấu # ở các dòng dưới rồi chạy, hoặc chạy ./cleanup.sh
+# aws sns delete-topic --topic-arn "$TOPIC"
+# aws sqs delete-queue --queue-url "$ALL_URL"
+# aws sqs delete-queue --queue-url "$BIG_URL"

@@ -19,11 +19,6 @@
 SNS: lọc theo message attribute, cực nhanh, fan-out tới endpoint đơn giản.
 EventBridge: lọc sâu theo nội dung JSON, nhận event từ hơn 200 service AWS và SaaS, có schema registry, archive/replay. Hợp cho kiến trúc hướng sự kiện (event-driven) giữa các bounded context.
 
-## Lệnh hay dùng
+## Lệnh CLI
 
-```bash
-aws events create-event-bus --name shop
-aws events put-rule --name big-orders --event-bus-name shop --event-pattern file://pattern.json
-aws events put-targets --rule big-orders --event-bus-name shop --targets Id=1,Arn=$QUEUE_ARN
-aws events put-events --entries '[{"EventBusName":"shop","Source":"shop.orders","DetailType":"OrderPlaced","Detail":"{\"total\":5}"}]'
-```
+Từng lệnh, chạy lần lượt từng dòng: [cli.txt](cli.txt).

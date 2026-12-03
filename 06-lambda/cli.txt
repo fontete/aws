@@ -1,0 +1,37 @@
+# 06 · Lambda — chạy lần lượt từng dòng, đứng ở thư mục gốc repo
+export AWS_PROFILE=localstack
+ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
+
+# 1. Execution role cho function
+aws iam create-role --role-name demo-hello-role --assume-role-policy-document '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"Service":"lambda.amazonaws.com"},"Action":"sts:AssumeRole"}]}'
+aws iam attach-role-policy --role-name demo-hello-role --policy-arn arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+
+# 2. Đóng gói code
+(cd 06-lambda/src && zip -qr ../../function.zip .)
+
+# 3. Tạo function
+aws lambda create-function --function-name demo-hello --runtime python3.12 --handler handler.handler --zip-file fileb://function.zip --role arn:aws:iam::$ACCOUNT_ID:role/demo-hello-role --environment 'Variables={STAGE=local}' --timeout 10
+aws lambda wait function-active-v2 --function-name demo-hello
+
+# 4. Invoke đồng bộ, kết quả ghi vào out.json
+aws lambda invoke --function-name demo-hello --cli-binary-format raw-in-base64-out --payload '{"name":"An"}' out.json
+cat out.json
+
+# 5. Sửa code rồi cập nhật
+aws lambda update-function-code --function-name demo-hello --zip-file fileb://function.zip
+aws lambda wait function-updated-v2 --function-name demo-hello
+
+# 6. Đổi biến môi trường
+aws lambda update-function-configuration --function-name demo-hello --environment 'Variables={STAGE=dev}'
+
+# 7. Xem thông tin và log
+aws lambda get-function-configuration --function-name demo-hello
+aws logs tail /aws/lambda/demo-hello --since 10m
+
+# Dọn dẹp — đã comment để chạy cả file không xoá mất resource.
+# Muốn xoá: bỏ dấu # ở các dòng dưới rồi chạy, hoặc chạy ./cleanup.sh
+# aws lambda delete-function --function-name demo-hello
+# aws logs delete-log-group --log-group-name /aws/lambda/demo-hello
+# aws iam detach-role-policy --role-name demo-hello-role --policy-arn arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+# aws iam delete-role --role-name demo-hello-role
+# rm -f function.zip out.json

@@ -35,15 +35,8 @@ http://<api-id>.execute-api.localhost.localstack.cloud:4566/<stage>/<path>
 http://localhost:4566/_aws/execute-api/<api-id>/<stage>/<path>
 ```
 
-## Lệnh hay dùng
+## Lệnh CLI
 
-```bash
-aws apigateway create-rest-api --name my-api
-aws apigateway get-resources --rest-api-id $API
-aws apigateway put-method / put-integration ...
-aws apigateway create-deployment --rest-api-id $API --stage-name dev
-# HTTP API (v2) gọn hơn nhiều: tạo luôn route + integration tới Lambda
-aws apigatewayv2 create-api --name my-http-api --protocol-type HTTP --target $LAMBDA_ARN
-```
+Từng lệnh, chạy lần lượt từng dòng: [cli.txt](cli.txt).
 
 Demo chạy `06-lambda` trước để có function `demo-hello`.

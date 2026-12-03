@@ -26,13 +26,8 @@ Quy tắc đánh giá: mặc định **Deny** → có `Allow` khớp thì đư�
 Mặc định LocalStack **không kiểm tra** quyền IAM (mọi lời gọi đều được). Bật kiểm tra để học:
 `ENFORCE_IAM=1` (Pro). Tab *IAM Policy Stream* trên web UI cho thấy policy nào cần cho mỗi request.
 
-## Lệnh hay dùng
+## Lệnh CLI
 
-```bash
-aws iam create-role --role-name app --assume-role-policy-document file://trust.json
-aws iam put-role-policy --role-name app --policy-name s3-read --policy-document file://policy.json
-aws iam list-roles --query 'Roles[].RoleName'
-aws sts get-caller-identity
-```
+Từng lệnh, chạy lần lượt từng dòng: [cli.txt](cli.txt).
 
 Chạy thử: `./demo.sh`, dọn dẹp: `./cleanup.sh`.

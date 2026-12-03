@@ -1,0 +1,126 @@
+# 15 · EC2 & SSH — chạy lần lượt từng dòng
+#
+# Phần A chạy trên LocalStack (chỉ giả lập API, không SSH thật được).
+# Phần B, C, D là cho AWS THẬT: dùng profile riêng, nhớ dọn dẹp để không tốn tiền.
+
+# ============================================================
+# A. LOCALSTACK
+# ============================================================
+export AWS_PROFILE=localstack
+export AWS_REGION=us-east-1
+
+# A1. Key pair, lưu private key
+aws ec2 create-key-pair --key-name demo-ec2-key --query KeyMaterial --output text > demo-ec2-key.pem
+chmod 400 demo-ec2-key.pem
+
+# A2. Security group trong VPC mặc định, mở port 22 cho IP của bạn
+VPC_ID=$(aws ec2 describe-vpcs --filters Name=is-default,Values=true --query 'Vpcs[0].VpcId' --output text)
+SG_ID=$(aws ec2 create-security-group --group-name demo-ec2-ssh-sg --description "ssh from my ip" --vpc-id "$VPC_ID" --query GroupId --output text)
+MY_IP=$(curl -s https://checkip.amazonaws.com)
+aws ec2 authorize-security-group-ingress --group-id "$SG_ID" --protocol tcp --port 22 --cidr "$MY_IP/32"
+
+# A3. Chọn AMI (LocalStack có sẵn AMI giả)
+AMI_ID=$(aws ec2 describe-images --query 'Images[0].ImageId' --output text)
+
+# A4. Tạo instance, gắn tag để dễ tìm
+INSTANCE_ID=$(aws ec2 run-instances --image-id "$AMI_ID" --instance-type t3.micro --key-name demo-ec2-key --security-group-ids "$SG_ID" --tag-specifications 'ResourceType=instance,Tags=[{Key=Name,Value=demo-ec2-ssh}]' --query 'Instances[0].InstanceId' --output text)
+aws ec2 wait instance-running --instance-ids "$INSTANCE_ID"
+
+# A5. Xem instance
+aws ec2 describe-instances --instance-ids "$INSTANCE_ID" --query 'Reservations[0].Instances[0].{id:InstanceId,state:State.Name,ip:PublicIpAddress,type:InstanceType}' --output table
+aws ec2 describe-instances --filters Name=tag:Name,Values=demo-ec2-ssh Name=instance-state-name,Values=running --query 'Reservations[].Instances[].InstanceId' --output text
+
+# A6. Stop / start
+aws ec2 stop-instances --instance-ids "$INSTANCE_ID"
+aws ec2 start-instances --instance-ids "$INSTANCE_ID"
+
+# A7. Dọn dẹp (đã comment, bỏ # khi muốn xoá, hoặc ./15-ec2-ssh/cleanup.sh)
+# aws ec2 terminate-instances --instance-ids "$INSTANCE_ID"
+# aws ec2 wait instance-terminated --instance-ids "$INSTANCE_ID"
+# aws ec2 delete-security-group --group-id "$SG_ID"
+# aws ec2 delete-key-pair --key-name demo-ec2-key
+# rm -f demo-ec2-key.pem
+
+# ============================================================
+# B. AWS THẬT — SSH bằng key pair
+# ============================================================
+# B0. Profile thật (một lần)
+aws configure --profile real
+export AWS_PROFILE=real
+export AWS_REGION=ap-southeast-1
+aws sts get-caller-identity
+
+# B1. Key pair
+aws ec2 create-key-pair --key-name my-key --query KeyMaterial --output text > ~/.ssh/my-key.pem
+chmod 400 ~/.ssh/my-key.pem
+
+# B2. Security group chỉ mở 22 cho IP của bạn
+VPC_ID=$(aws ec2 describe-vpcs --filters Name=is-default,Values=true --query 'Vpcs[0].VpcId' --output text)
+SG_ID=$(aws ec2 create-security-group --group-name ssh-sg --description "ssh from my ip" --vpc-id "$VPC_ID" --query GroupId --output text)
+MY_IP=$(curl -s https://checkip.amazonaws.com)
+aws ec2 authorize-security-group-ingress --group-id "$SG_ID" --protocol tcp --port 22 --cidr "$MY_IP/32"
+
+# B3. AMI Amazon Linux 2023 mới nhất
+AMI_ID=$(aws ssm get-parameter --name /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64 --query Parameter.Value --output text)
+
+# B4. Tạo instance có IP public
+INSTANCE_ID=$(aws ec2 run-instances --image-id "$AMI_ID" --instance-type t3.micro --key-name my-key --security-group-ids "$SG_ID" --associate-public-ip-address --query 'Instances[0].InstanceId' --output text)
+aws ec2 wait instance-running --instance-ids "$INSTANCE_ID"
+
+# B5. Lấy IP và SSH
+IP=$(aws ec2 describe-instances --instance-ids "$INSTANCE_ID" --query 'Reservations[0].Instances[0].PublicIpAddress' --output text)
+ssh -i ~/.ssh/my-key.pem ec2-user@"$IP"
+
+# B6. Copy file lên / xuống
+scp -i ~/.ssh/my-key.pem ./file.txt ec2-user@"$IP":/home/ec2-user/
+scp -i ~/.ssh/my-key.pem ec2-user@"$IP":/var/log/cloud-init.log .
+
+# B7. (Tuỳ chọn) thêm vào ~/.ssh/config để gõ `ssh my-ec2`:
+#   Host my-ec2
+#     HostName <IP>
+#     User ec2-user
+#     IdentityFile ~/.ssh/my-key.pem
+
+# ============================================================
+# C. AWS THẬT — SSM Session Manager (không mở port 22, không cần key)
+# ============================================================
+# C1. Plugin cho AWS CLI
+brew install --cask session-manager-plugin
+
+# C2. Role + instance profile có quyền SSM
+aws iam create-role --role-name ec2-ssm-role --assume-role-policy-document '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"Service":"ec2.amazonaws.com"},"Action":"sts:AssumeRole"}]}'
+aws iam attach-role-policy --role-name ec2-ssm-role --policy-arn arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore
+aws iam create-instance-profile --instance-profile-name ec2-ssm-profile
+aws iam add-role-to-instance-profile --instance-profile-name ec2-ssm-profile --role-name ec2-ssm-role
+
+# C3. Tạo instance gắn profile (báo lỗi profile không hợp lệ thì đợi vài giây rồi chạy lại)
+INSTANCE_ID=$(aws ec2 run-instances --image-id "$AMI_ID" --instance-type t3.micro --iam-instance-profile Name=ec2-ssm-profile --associate-public-ip-address --query 'Instances[0].InstanceId' --output text)
+
+# C4. Đợi SSM agent đăng ký (1-2 phút), rồi vào máy
+aws ssm describe-instance-information --query 'InstanceInformationList[].{id:InstanceId,ping:PingStatus}' --output table
+aws ssm start-session --target "$INSTANCE_ID"
+
+# C5. Chạy lệnh từ xa không cần đăng nhập
+aws ssm send-command --instance-ids "$INSTANCE_ID" --document-name AWS-RunShellScript --parameters 'commands=["uptime"]' --query Command.CommandId --output text
+
+# C6. (Tuỳ chọn) dùng lệnh ssh qua SSM, thêm vào ~/.ssh/config:
+#   Host i-*
+#     ProxyCommand aws ssm start-session --target %h --document-name AWS-StartSSHSession --parameters portNumber=%p
+
+# ============================================================
+# D. AWS THẬT — EC2 Instance Connect (key tạm 60s, vẫn cần port 22 + IP public)
+# ============================================================
+aws ec2-instance-connect ssh --instance-id "$INSTANCE_ID"
+
+# ============================================================
+# DỌN DẸP AWS THẬT (quan trọng: instance chạy là tính tiền)
+# ============================================================
+aws ec2 terminate-instances --instance-ids "$INSTANCE_ID"
+aws ec2 wait instance-terminated --instance-ids "$INSTANCE_ID"
+aws ec2 delete-security-group --group-id "$SG_ID"
+aws ec2 delete-key-pair --key-name my-key
+rm -f ~/.ssh/my-key.pem
+aws iam remove-role-from-instance-profile --instance-profile-name ec2-ssm-profile --role-name ec2-ssm-role
+aws iam delete-instance-profile --instance-profile-name ec2-ssm-profile
+aws iam detach-role-policy --role-name ec2-ssm-role --policy-arn arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore
+aws iam delete-role --role-name ec2-ssm-role

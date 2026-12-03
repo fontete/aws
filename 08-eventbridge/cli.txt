@@ -1,0 +1,31 @@
+# 08 · EventBridge — chạy lần lượt từng dòng
+export AWS_PROFILE=localstack
+
+# 1. Custom bus + queue đích
+aws events create-event-bus --name demo-shop-bus
+Q_URL=$(aws sqs create-queue --queue-name demo-big-orders --query QueueUrl --output text)
+Q_ARN=$(aws sqs get-queue-attributes --queue-url "$Q_URL" --attribute-names QueueArn --query Attributes.QueueArn --output text)
+
+# 2. Rule lọc theo nội dung: source=shop.orders và total > 1.000.000
+aws events put-rule --name demo-big-orders --event-bus-name demo-shop-bus --event-pattern '{"source":["shop.orders"],"detail-type":["OrderPlaced"],"detail":{"total":[{"numeric":[">",1000000]}]}}'
+
+# 3. Gắn target là queue
+aws events put-targets --rule demo-big-orders --event-bus-name demo-shop-bus --targets "Id=queue,Arn=$Q_ARN"
+aws events list-targets-by-rule --rule demo-big-orders --event-bus-name demo-shop-bus
+
+# 4. Bắn 2 event: nhỏ và lớn
+aws events put-events --entries '[{"EventBusName":"demo-shop-bus","Source":"shop.orders","DetailType":"OrderPlaced","Detail":"{\"total\":200000}"}]'
+aws events put-events --entries '[{"EventBusName":"demo-shop-bus","Source":"shop.orders","DetailType":"OrderPlaced","Detail":"{\"total\":3000000}"}]'
+
+# 5. Queue chỉ nhận event lớn
+aws sqs receive-message --queue-url "$Q_URL" --wait-time-seconds 5 --max-number-of-messages 10 --query 'Messages[].Body' --output text
+
+# 6. Thử pattern mà không cần bắn event
+aws events test-event-pattern --event-pattern '{"detail":{"total":[{"numeric":[">",1000000]}]}}' --event '{"id":"1","account":"000000000000","source":"shop.orders","time":"2026-12-03T00:00:00Z","region":"us-east-1","resources":[],"detail-type":"OrderPlaced","detail":{"total":5}}'
+
+# Dọn dẹp — đã comment để chạy cả file không xoá mất resource.
+# Muốn xoá: bỏ dấu # ở các dòng dưới rồi chạy, hoặc chạy ./cleanup.sh
+# aws events remove-targets --rule demo-big-orders --event-bus-name demo-shop-bus --ids queue
+# aws events delete-rule --name demo-big-orders --event-bus-name demo-shop-bus
+# aws events delete-event-bus --name demo-shop-bus
+# aws sqs delete-queue --queue-url "$Q_URL"

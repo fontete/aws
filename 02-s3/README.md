@@ -24,15 +24,8 @@
 Mặc định bucket mới là **private** và bật *Block Public Access*. Lộ dữ liệu S3 thường do người tự mở public.
 Cho quyền bằng IAM policy hoặc bucket policy; chia sẻ tạm bằng presigned URL.
 
-## Lệnh hay dùng
+## Lệnh CLI
 
-```bash
-aws s3 mb s3://my-bucket                    # tạo bucket
-aws s3 cp file.txt s3://my-bucket/docs/     # upload
-aws s3 sync ./site s3://my-bucket/site      # đồng bộ thư mục
-aws s3 ls s3://my-bucket --recursive
-aws s3 presign s3://my-bucket/docs/file.txt --expires-in 300
-aws s3 rb s3://my-bucket --force            # xoá bucket kèm mọi object
-```
+Từng lệnh, chạy lần lượt từng dòng: [cli.txt](cli.txt).
 
 `aws s3 ...` là lệnh cấp cao (giống cp/ls); `aws s3api ...` là gọi thẳng API (versioning, policy, CORS...).

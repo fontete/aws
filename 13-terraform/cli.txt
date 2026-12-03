@@ -1,0 +1,190 @@
+# 13 · Terraform — hướng dẫn CLI từng bước, chạy lần lượt từng dòng
+#
+# Vòng đời cơ bản:  viết .tf → init → plan → apply → (sửa .tf → plan → apply) → destroy
+# Terraform so 3 thứ: code (.tf)  ↔  state (terraform.tfstate)  ↔  hạ tầng thật (LocalStack/AWS)
+#
+# Thư mục này đã có sẵn code: providers.tf, variables.tf, storage.tf, messaging.tf,
+# compute.tf, config.tf, outputs.tf. File localstack_override.tf trỏ provider vào LocalStack.
+
+# ============================================================
+# BƯỚC 0. CÀI ĐẶT (một lần)
+# ============================================================
+brew tap hashicorp/tap
+brew install hashicorp/tap/terraform
+terraform version
+# Thay thế mã nguồn mở: brew install opentofu  → dùng lệnh `tofu` y hệt `terraform`
+
+# Bật gợi ý Tab cho zsh (mở terminal mới để có hiệu lực)
+terraform -install-autocomplete
+
+# ============================================================
+# BƯỚC 1. CHUẨN BỊ
+# ============================================================
+# LocalStack phải đang chạy (lỗi connection refused → lstk stop && lstk start)
+curl -s localhost:4566/_localstack/health | jq .version
+cd 13-terraform
+
+# ============================================================
+# BƯỚC 2. INIT — tải provider, tạo thư mục .terraform/
+# ============================================================
+terraform init
+# Ghi .terraform.lock.hcl (nên commit để cả nhóm dùng cùng version provider)
+# Nâng provider lên bản mới nhất trong khoảng version cho phép:
+terraform init -upgrade
+terraform providers
+
+# ============================================================
+# BƯỚC 3. KIỂM TRA CODE
+# ============================================================
+terraform fmt -recursive
+terraform fmt -check
+terraform validate
+
+# ============================================================
+# BƯỚC 4. PLAN — xem trước, CHƯA đổi gì
+# ============================================================
+terraform plan
+# Ký hiệu:  + tạo mới   ~ sửa tại chỗ   - xoá   -/+ xoá rồi tạo lại (cẩn thận mất dữ liệu)
+
+# Lưu plan ra file để apply đúng cái đã xem
+terraform plan -out=tfplan
+terraform show tfplan
+
+# ============================================================
+# BƯỚC 5. APPLY — tạo hạ tầng
+# ============================================================
+terraform apply tfplan
+# Hoặc plan + hỏi yes/no trong một lệnh:
+terraform apply
+# Trong script/CI (không hỏi):
+terraform apply -auto-approve
+
+# ============================================================
+# BƯỚC 6. XEM KẾT QUẢ
+# ============================================================
+terraform output
+terraform output -raw hello_url
+curl -s "$(terraform output -raw hello_url)"
+terraform output -json | jq
+
+# Danh sách resource trong state và chi tiết một resource
+terraform state list
+terraform state show aws_s3_bucket.uploads
+terraform show
+
+# Kiểm tra chéo bằng AWS CLI
+export AWS_PROFILE=localstack
+aws s3 ls
+aws dynamodb list-tables
+./smoke-test.sh
+
+# Thử biểu thức trong REPL (gõ exit để thoát)
+terraform console
+#   > local.name
+#   > var.big_order_threshold
+#   > aws_sqs_queue.jobs.url
+
+# ============================================================
+# BƯỚC 7. SỬA HẠ TẦNG
+# ============================================================
+# 7a. Đổi biến tạm thời bằng -var
+terraform plan -var big_order_threshold=500000
+terraform apply -var big_order_threshold=500000
+
+# 7b. Đổi biến cố định bằng file terraform.tfvars (tự được đọc)
+echo 'big_order_threshold = 500000' > terraform.tfvars
+terraform plan
+rm terraform.tfvars
+
+# 7c. Biến qua môi trường: TF_VAR_<tên>
+TF_VAR_big_order_threshold=750000 terraform plan
+
+# 7d. Sửa file .tf (vd đổi retention_in_days trong config.tf) rồi:
+terraform plan
+terraform apply
+
+# ============================================================
+# BƯỚC 8. DRIFT — ai đó sửa tay ngoài Terraform
+# ============================================================
+aws ssm put-parameter --name /tf/dev/db/host --value changed-by-hand --type String --overwrite
+# Chỉ xem khác biệt giữa state và thực tế, không đụng hạ tầng:
+terraform plan -refresh-only
+# Kéo code về lại đúng như .tf (ghi đè sửa tay):
+terraform apply
+
+# ============================================================
+# BƯỚC 9. THAO TÁC CÓ CHỌN LỌC
+# ============================================================
+# Tạo lại đúng một resource (thay cho `taint` cũ)
+terraform apply -replace=aws_ssm_parameter.db_port
+# Lưu ý LocalStack: -replace với Lambda bị treo (xoá xong tạo lại cùng tên báo 409 mãi).
+# Gặp thì Ctrl+C, đợi vài giây rồi chạy `terraform apply` để khôi phục.
+# Chỉ plan/apply một resource (dùng khi gỡ lỗi, đừng lạm dụng)
+terraform plan -target=aws_dynamodb_table.shop
+# Bỏ một resource khỏi state mà KHÔNG xoá trên hạ tầng
+#   terraform state rm aws_sqs_queue.jobs_dlq
+# Đưa resource có sẵn (tạo tay) vào state
+#   terraform import aws_sqs_queue.jobs_dlq <queue-url>
+
+# ============================================================
+# BƯỚC 10. NHIỀU MÔI TRƯỜNG — workspace (mỗi workspace một state riêng)
+# ============================================================
+terraform workspace list
+terraform workspace new staging
+terraform apply -var stage=staging
+terraform output
+# Quay về default (state chứa bộ tf-dev-*)
+terraform workspace select default
+# Xoá bộ staging: chọn workspace, destroy, rồi xoá workspace
+terraform workspace select staging
+terraform destroy -var stage=staging
+terraform workspace select default
+terraform workspace delete staging
+# Lưu ý: KHÔNG chạy `apply -var stage=staging` ngay trên workspace default,
+# Terraform sẽ đổi tên (xoá tf-dev-*, tạo tf-staging-*) vì cùng một state.
+
+# ============================================================
+# BƯỚC 11. HÌNH DUNG PHỤ THUỘC
+# ============================================================
+terraform graph | head -20
+# Có graphviz (brew install graphviz) thì xuất ảnh:
+#   terraform graph | dot -Tsvg > graph.svg && open graph.svg
+
+# ============================================================
+# BƯỚC 12. DỌN DẸP (đã comment, bỏ # khi thật sự muốn xoá hết)
+# ============================================================
+# terraform plan -destroy
+# terraform destroy
+# Xoá cache provider (lần sau init lại)
+#   rm -rf .terraform tfplan
+
+# ============================================================
+# BƯỚC 13. LÊN AWS THẬT (khi đã thạo trên LocalStack)
+# ============================================================
+# 1) Tắt file trỏ vào LocalStack
+#   mv localstack_override.tf localstack_override.tf.off
+# 2) Dùng profile thật, region tuỳ chọn
+#   export AWS_PROFILE=real
+#   terraform init -reconfigure
+#   terraform plan -var region=ap-southeast-1
+#   terraform apply -var region=ap-southeast-1
+# 3) Đừng quên
+#   terraform destroy -var region=ap-southeast-1
+# State của AWS thật nên để ở backend S3 (có khoá state), không để file local.
+
+# ============================================================
+# CÁCH B: lstk terraform (không cần file override)
+# ============================================================
+#   mv localstack_override.tf localstack_override.tf.off
+#   lstk terraform init
+#   lstk terraform apply
+# Chọn MỘT cách cho mỗi state; đổi cách thì destroy trước.
+
+# ============================================================
+# GỠ LỖI NHANH
+# ============================================================
+# Log chi tiết của provider
+#   TF_LOG=DEBUG terraform plan 2> debug.log
+# State bị khoá do lần chạy trước bị ngắt
+#   terraform force-unlock <LOCK_ID>
+# Lỗi "Unexpected Identity Change": state tạo bằng cách A nhưng chạy bằng lstk terraform (hoặc ngược lại)

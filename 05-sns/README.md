@@ -26,14 +26,8 @@ Thêm consumer mới chỉ cần subscribe thêm queue, không sửa publisher. 
 Fan-out sự kiện tới nhiều hệ thống, cảnh báo (CloudWatch Alarm → SNS → email/Slack), gửi SMS/push.
 Cần định tuyến phức tạp theo nội dung, nhiều nguồn sự kiện, replay → cân nhắc **EventBridge** (`08-eventbridge`).
 
-## Lệnh hay dùng
+## Lệnh CLI
 
-```bash
-aws sns create-topic --name orders
-aws sns subscribe --topic-arn $TOPIC --protocol sqs --notification-endpoint $QUEUE_ARN
-aws sns publish --topic-arn $TOPIC --message '{"id":1}' \
-  --message-attributes '{"type":{"DataType":"String","StringValue":"order"}}'
-aws sns list-subscriptions-by-topic --topic-arn $TOPIC
-```
+Từng lệnh, chạy lần lượt từng dòng: [cli.txt](cli.txt).
 
 Trên AWS thật, queue cần **queue policy** cho phép `sns.amazonaws.com` gửi vào. LocalStack mặc định bỏ qua, nhưng demo vẫn đặt cho đúng thói quen.

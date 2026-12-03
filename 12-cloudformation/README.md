@@ -25,13 +25,8 @@ Các bài 01–11 dùng CLI từng lệnh để *hiểu* service. Khi làm thậ
 
 Với LocalStack: `lstk cdk deploy`, `lstk sam deploy`, `lstk terraform apply` tự trỏ endpoint về máy local.
 
-## Lệnh hay dùng
+## Lệnh CLI
 
-```bash
-aws cloudformation deploy --stack-name s --template-file stack.yaml --parameter-overrides Stage=dev
-aws cloudformation describe-stacks --stack-name s --query 'Stacks[0].Outputs'
-aws cloudformation describe-stack-events --stack-name s --max-items 10
-aws cloudformation delete-stack --stack-name s
-```
+Từng lệnh, chạy lần lượt từng dòng: [cli.txt](cli.txt).
 
 `stack.yaml` trong thư mục này dựng lại một phần các bài trước: bucket S3 + bảng DynamoDB + queue SQS có DLQ.

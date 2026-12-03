@@ -98,6 +98,23 @@ lstk aws s3 ls
 Mẹo: thêm `export AWS_PROFILE=localstack` vào `~/.zshrc` khi chỉ làm với LocalStack.
 **Cẩn thận**: khi có cả profile AWS thật, luôn nhìn profile trước khi chạy lệnh xoá.
 
+## Bước 6b · Tự tạo bucket mỗi lần khởi động (init hook)
+
+LocalStack mặc định **không lưu state**: `lstk stop/start` là mất hết bucket.
+Script [`init/ready.d/01-create-buckets.sh`](init/ready.d/01-create-buckets.sh) chạy trong container mỗi khi emulator sẵn sàng
+và tạo các bucket trong danh sách `BUCKETS` (thêm tên bucket của bạn vào đó).
+
+Gắn script vào LocalStack: mở `~/.config/lstk/config.toml`, trong khối `[[containers]]` thêm (đổi đường dẫn cho đúng máy bạn):
+
+```toml
+volumes = ["/đường/dẫn/tới/aws/00-setup/init/ready.d:/etc/localstack/init/ready.d:ro"]
+```
+
+Rồi `lstk stop && lstk start`. Kiểm tra: `curl -s localhost:4566/_localstack/init/ready | jq` và `aws s3 ls`.
+
+Muốn giữ **mọi** resource (không chỉ bucket) qua các lần restart: dùng `lstk save` / `lstk load`,
+hoặc thêm `PERSISTENCE = "1"` vào một `[env.*]` profile trong cùng file config.
+
 ## Bước 7 · Kiểm tra
 
 ```bash
@@ -120,8 +137,13 @@ Chú ý ô **Region** trên web phải trùng region bạn tạo resource (`us-e
 | Triệu chứng | Nguyên nhân / cách sửa |
 |---|---|
 | `aws: Could not connect to the endpoint URL` | LocalStack chưa chạy → `lstk start` |
+| Container `localstack-aws` vẫn healthy mà CLI báo `Could not connect` | Docker (OrbStack) mất port-forward cổng 4566 → `lstk stop && lstk start` (`lstk restart` không đủ) |
 | `lstk start` treo, báo cổng bận | Có container khác giữ 4566 → `docker ps`, `lstk stop` |
 | Lệnh đi ra AWS thật | Quên `--profile localstack` / `AWS_PROFILE` |
 | Lambda tạo được nhưng invoke lỗi | Container cần `/var/run/docker.sock` để chạy function; xem `lstk logs` |
 | Dữ liệu mất sau `lstk stop` | Mặc định không lưu state. Dùng `lstk save` / `lstk load` hoặc Cloud Pods |
 | brew báo thiếu Xcode Command Line Tools | `xcode-select --install`, hoặc dùng `--cask` (binary sẵn, không cần build) |
+
+## Lệnh CLI
+
+Từng lệnh, chạy lần lượt từng dòng: [cli.txt](cli.txt).

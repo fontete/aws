@@ -1,0 +1,35 @@
+# 04 · SQS — chạy lần lượt từng dòng
+export AWS_PROFILE=localstack
+
+# 1. Tạo DLQ và lấy ARN
+DLQ_URL=$(aws sqs create-queue --queue-name demo-jobs-dlq --query QueueUrl --output text)
+DLQ_ARN=$(aws sqs get-queue-attributes --queue-url "$DLQ_URL" --attribute-names QueueArn --query Attributes.QueueArn --output text)
+
+# 2. Tạo queue chính: nhận 2 lần không xoá → chuyển sang DLQ, visibility 1s
+URL=$(aws sqs create-queue --queue-name demo-jobs --attributes "{\"VisibilityTimeout\":\"1\",\"RedrivePolicy\":\"{\\\"deadLetterTargetArn\\\":\\\"$DLQ_ARN\\\",\\\"maxReceiveCount\\\":\\\"2\\\"}\"}" --query QueueUrl --output text)
+echo "$URL"
+
+# 3. Gửi message
+aws sqs send-message --queue-url "$URL" --message-body '{"job":"resize","id":1}'
+aws sqs send-message --queue-url "$URL" --message-body '{"job":"resize","id":2}'
+
+# 4. Nhận (long polling 5s)
+aws sqs receive-message --queue-url "$URL" --wait-time-seconds 5 --max-number-of-messages 1
+
+# 5. Xử lý xong thì XOÁ bằng ReceiptHandle vừa nhận
+HANDLE=$(aws sqs receive-message --queue-url "$URL" --wait-time-seconds 5 --query 'Messages[0].ReceiptHandle' --output text)
+aws sqs delete-message --queue-url "$URL" --receipt-handle "$HANDLE"
+
+# 6. Đếm message còn trong queue
+aws sqs get-queue-attributes --queue-url "$URL" --attribute-names ApproximateNumberOfMessages ApproximateNumberOfMessagesNotVisible
+
+# 7. Nhận vài lần mà không xoá → message rơi vào DLQ
+aws sqs receive-message --queue-url "$URL" --wait-time-seconds 3 --query 'Messages[0].Body' --output text
+aws sqs receive-message --queue-url "$URL" --wait-time-seconds 3 --query 'Messages[0].Body' --output text
+aws sqs receive-message --queue-url "$URL" --wait-time-seconds 3 --query 'Messages[0].Body' --output text
+aws sqs receive-message --queue-url "$DLQ_URL" --wait-time-seconds 5 --query 'Messages[0].Body' --output text
+
+# Dọn dẹp — đã comment để chạy cả file không xoá mất resource.
+# Muốn xoá: bỏ dấu # ở các dòng dưới rồi chạy, hoặc chạy ./cleanup.sh
+# aws sqs delete-queue --queue-url "$URL"
+# aws sqs delete-queue --queue-url "$DLQ_URL"

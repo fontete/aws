@@ -25,14 +25,8 @@ Mẫu phổ biến *single-table design*: `PK=USER#42`, `SK=ORDER#2026-12-03#A1`
 Session, giỏ hàng, profile, leaderboard, IoT, metadata cần đọc theo khoá cực nhanh.
 **Không hợp**: báo cáo ad-hoc, JOIN phức tạp → dùng RDS/Aurora hoặc đẩy sang Athena/Redshift.
 
-## Lệnh hay dùng
+## Lệnh CLI
 
-```bash
-aws dynamodb create-table --table-name t --attribute-definitions AttributeName=pk,AttributeType=S \
-  --key-schema AttributeName=pk,KeyType=HASH --billing-mode PAY_PER_REQUEST
-aws dynamodb put-item --table-name t --item '{"pk":{"S":"1"},"name":{"S":"An"}}'
-aws dynamodb get-item --table-name t --key '{"pk":{"S":"1"}}'
-aws dynamodb query --table-name t --key-condition-expression 'pk = :p' --expression-attribute-values '{":p":{"S":"1"}}'
-```
+Từng lệnh, chạy lần lượt từng dòng: [cli.txt](cli.txt).
 
 Kiểu dữ liệu trong JSON của CLI: `S` chuỗi, `N` số (vẫn viết dạng chuỗi), `BOOL`, `M` map, `L` list.

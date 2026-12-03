@@ -11,3 +11,6 @@ __pycache__/
 *.tfstate.*
 crash.log
 13-terraform/.build/
+
+# EC2 private keys created by 15-ec2-ssh/demo.sh
+*.pem

@@ -1,0 +1,29 @@
+# 11 · Step Functions — chạy lần lượt từng dòng, đứng ở thư mục gốc repo
+export AWS_PROFILE=localstack
+ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
+
+# 1. Role cho Step Functions
+aws iam create-role --role-name demo-sfn-role --assume-role-policy-document '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"Service":"states.amazonaws.com"},"Action":"sts:AssumeRole"}]}'
+
+# 2. Tạo state machine từ file ASL
+SM=$(aws stepfunctions create-state-machine --name demo-order-approval --definition file://11-step-functions/flow.asl.json --role-arn arn:aws:iam::$ACCOUNT_ID:role/demo-sfn-role --query stateMachineArn --output text)
+
+# 3. Chạy với đơn nhỏ
+EXEC=$(aws stepfunctions start-execution --state-machine-arn "$SM" --input '{"order":"A1","total":200000}' --query executionArn --output text)
+aws stepfunctions describe-execution --execution-arn "$EXEC" --query '{status:status,output:output}'
+
+# 4. Chạy với đơn lớn
+EXEC=$(aws stepfunctions start-execution --state-machine-arn "$SM" --input '{"order":"A2","total":3000000}' --query executionArn --output text)
+aws stepfunctions describe-execution --execution-arn "$EXEC" --query '{status:status,output:output}'
+
+# 5. Xem từng bước đã chạy
+aws stepfunctions get-execution-history --execution-arn "$EXEC" --query 'events[].type'
+aws stepfunctions list-executions --state-machine-arn "$SM"
+
+# 6. Sửa flow.asl.json rồi cập nhật
+aws stepfunctions update-state-machine --state-machine-arn "$SM" --definition file://11-step-functions/flow.asl.json
+
+# Dọn dẹp — đã comment để chạy cả file không xoá mất resource.
+# Muốn xoá: bỏ dấu # ở các dòng dưới rồi chạy, hoặc chạy ./cleanup.sh
+# aws stepfunctions delete-state-machine --state-machine-arn "$SM"
+# aws iam delete-role --role-name demo-sfn-role

@@ -1,0 +1,41 @@
+# 02 · S3 — chạy lần lượt từng dòng
+export AWS_PROFILE=localstack
+
+# 0. Kiểm tra LocalStack đang nhận lệnh (lỗi "Could not connect" → lstk stop && lstk start)
+curl -s localhost:4566/_localstack/health | jq .services.s3
+# aws s3 ...    : lệnh cấp cao (giống cp/ls)
+# aws s3api ... : gọi thẳng API (versioning, policy, CORS...)
+
+# 1. Tạo bucket và kiểm tra đã có
+aws s3 mb s3://demo-bucket
+aws s3 ls
+
+# 2. Bật versioning
+aws s3api put-bucket-versioning --bucket demo-bucket --versioning-configuration Status=Enabled
+
+# 3. Upload 2 phiên bản của cùng một key
+echo v1 > hello.txt
+aws s3 cp hello.txt s3://demo-bucket/docs/hello.txt
+echo v2 > hello.txt
+aws s3 cp hello.txt s3://demo-bucket/docs/hello.txt
+
+# 4. Liệt kê object và các phiên bản
+aws s3 ls s3://demo-bucket --recursive
+aws s3api list-object-versions --bucket demo-bucket --prefix docs/ --query 'Versions[].{key:Key,latest:IsLatest,id:VersionId}' --output table
+
+# 5. Tải về
+aws s3 cp s3://demo-bucket/docs/hello.txt -
+
+# 6. Presigned URL (60s), tải bằng curl không cần credential
+URL=$(aws s3 presign s3://demo-bucket/docs/hello.txt --expires-in 60)
+curl -s "$URL"
+
+# 7. Đồng bộ cả thư mục
+mkdir -p site && echo '<h1>hi</h1>' > site/index.html
+aws s3 sync ./site s3://demo-bucket/site
+
+# Dọn dẹp — đã comment để chạy cả file không xoá mất resource.
+# Muốn xoá: bỏ dấu # ở các dòng dưới rồi chạy, hoặc chạy ./cleanup.sh
+# aws s3api delete-objects --bucket demo-bucket --delete "$(aws s3api list-object-versions --bucket demo-bucket --query '{Objects: [Versions, DeleteMarkers][][].{Key: Key, VersionId: VersionId}}' --output json)"
+# aws s3 rb s3://demo-bucket --force
+# rm -rf hello.txt site

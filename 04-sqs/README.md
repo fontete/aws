@@ -29,12 +29,6 @@ Lambda có thể đọc SQS tự động (event source mapping).
 - **EventBridge**: bus sự kiện, định tuyến theo *nội dung* event tới nhiều đích.
 Mẫu kinh điển **fan-out**: SNS topic → nhiều SQS queue (xem `05-sns`).
 
-## Lệnh hay dùng
+## Lệnh CLI
 
-```bash
-aws sqs create-queue --queue-name jobs
-aws sqs send-message --queue-url $URL --message-body '{"id":1}'
-aws sqs receive-message --queue-url $URL --wait-time-seconds 10 --max-number-of-messages 10
-aws sqs delete-message --queue-url $URL --receipt-handle $HANDLE
-aws sqs get-queue-attributes --queue-url $URL --attribute-names ApproximateNumberOfMessages
-```
+Từng lệnh, chạy lần lượt từng dòng: [cli.txt](cli.txt).

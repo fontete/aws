@@ -1,0 +1,40 @@
+# 07 · API Gateway — chạy lần lượt từng dòng
+# Cần function demo-hello của bài 06 (chạy 06-lambda/cli.txt hoặc ./06-lambda/demo.sh trước)
+export AWS_PROFILE=localstack
+export AWS_REGION=us-east-1
+ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
+FN_ARN=arn:aws:lambda:$AWS_REGION:$ACCOUNT_ID:function:demo-hello
+
+# 1. Tạo REST API, lấy id của resource gốc "/"
+API=$(aws apigateway create-rest-api --name demo-api --query id --output text)
+ROOT=$(aws apigateway get-resources --rest-api-id "$API" --query "items[?path=='/'].id" --output text)
+
+# 2. Resource /hello
+RES=$(aws apigateway create-resource --rest-api-id "$API" --parent-id "$ROOT" --path-part hello --query id --output text)
+
+# 3. Method GET (không auth)
+aws apigateway put-method --rest-api-id "$API" --resource-id "$RES" --http-method GET --authorization-type NONE
+
+# 4. Integration AWS_PROXY tới Lambda (luôn POST khi gọi Lambda)
+aws apigateway put-integration --rest-api-id "$API" --resource-id "$RES" --http-method GET --type AWS_PROXY --integration-http-method POST --uri arn:aws:apigateway:$AWS_REGION:lambda:path/2015-03-31/functions/$FN_ARN/invocations
+
+# 5. Cho phép API Gateway gọi Lambda
+aws lambda add-permission --function-name demo-hello --statement-id apigw-$API --action lambda:InvokeFunction --principal apigateway.amazonaws.com --source-arn "arn:aws:execute-api:$AWS_REGION:$ACCOUNT_ID:$API/*/GET/hello"
+
+# 6. Deploy lên stage dev
+aws apigateway create-deployment --rest-api-id "$API" --stage-name dev
+
+# 7. Gọi thử (URL dạng LocalStack)
+curl -s "http://$API.execute-api.localhost.localstack.cloud:4566/dev/hello?name=Fontete"
+
+# 8. Xem cấu trúc API
+aws apigateway get-resources --rest-api-id "$API"
+
+# (So sánh, chỉ AWS thật — license LocalStack hiện tại không có apigatewayv2)
+# HTTP API v2: một lệnh tạo luôn route + integration
+# aws apigatewayv2 create-api --name demo-http-api --protocol-type HTTP --target "$FN_ARN"
+
+# Dọn dẹp — đã comment để chạy cả file không xoá mất resource.
+# Muốn xoá: bỏ dấu # ở các dòng dưới rồi chạy, hoặc chạy ./cleanup.sh
+# aws apigateway delete-rest-api --rest-api-id "$API"
+# aws apigatewayv2 delete-api --api-id "$(aws apigatewayv2 get-apis --query "Items[?Name=='demo-http-api'].ApiId | [0]" --output text)"

@@ -1,0 +1,54 @@
+# 00 · Setup — chạy lần lượt từng dòng (copy từng lệnh vào terminal)
+# Dòng bắt đầu bằng # là chú thích.
+
+# 1. Docker: in ra version là được
+docker info --format '{{.ServerVersion}}'
+
+# 2. Cài lstk (CLI của LocalStack)
+brew trust localstack/tap
+brew install --cask localstack/tap/lstk
+lstk --version
+
+# 3. Đăng nhập (lấy token tại https://app.localstack.cloud/workspace/auth-token)
+lstk login
+
+# 4. Khởi động / xem trạng thái / xem log / dừng
+lstk start
+lstk status
+lstk logs --follow
+lstk stop
+
+# 4b. Kiểm tra bằng HTTP
+curl -s localhost:4566/_localstack/info | jq
+curl -s localhost:4566/_localstack/health | jq '.services | to_entries | map(select(.value=="running"))'
+
+# 5. Cài AWS CLI v2
+brew install awscli
+aws --version
+
+# 6. Tạo profile localstack (ghi ~/.aws/config và ~/.aws/credentials)
+lstk setup aws
+export AWS_PROFILE=localstack
+aws sts get-caller-identity
+
+# 6b. Ba cách gọi tương đương
+aws --profile localstack s3 ls
+AWS_PROFILE=localstack aws s3 ls
+lstk aws s3 ls
+
+# 6c. Tự tạo bucket mỗi lần start (init hook) — thêm dòng sau vào khối [[containers]] của ~/.config/lstk/config.toml:
+#   volumes = ["<repo>/00-setup/init/ready.d:/etc/localstack/init/ready.d:ro"]
+lstk config path
+lstk stop && lstk start
+curl -s localhost:4566/_localstack/init/ready | jq '.scripts[] | {name, state}'
+aws s3 ls
+
+# 6d. Lỗi "Could not connect" dù container vẫn healthy → mất port-forward, stop hẳn rồi start
+lstk stop && lstk start
+
+# 7. Kiểm tra toàn bộ môi trường
+./00-setup/check.sh
+
+# (Tuỳ chọn) Profile AWS THẬT, dùng riêng, không trộn với localstack
+aws configure --profile real
+aws sts get-caller-identity --profile real

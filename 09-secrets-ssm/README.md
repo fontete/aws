@@ -20,13 +20,6 @@ Quy tắc ngón tay cái: **cấu hình → SSM**, **bí mật cần xoay vòng 
 - ECS task definition: tham chiếu thẳng `valueFrom: arn:aws:secretsmanager:...`, container nhận như biến môi trường.
 - Không log giá trị secret.
 
-## Lệnh hay dùng
+## Lệnh CLI
 
-```bash
-aws ssm put-parameter --name /app/dev/db/host --value db.local --type String
-aws ssm put-parameter --name /app/dev/db/password --value 'p@ss' --type SecureString
-aws ssm get-parameters-by-path --path /app/dev --recursive --with-decryption
-
-aws secretsmanager create-secret --name app/dev/stripe --secret-string '{"key":"sk_test_..."}'
-aws secretsmanager get-secret-value --secret-id app/dev/stripe --query SecretString --output text
-```
+Từng lệnh, chạy lần lượt từng dòng: [cli.txt](cli.txt).

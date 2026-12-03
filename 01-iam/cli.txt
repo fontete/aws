@@ -1,0 +1,27 @@
+# 01 · IAM — chạy lần lượt từng dòng
+export AWS_PROFILE=localstack
+
+# 1. Ai đang gọi API?
+aws sts get-caller-identity
+
+# 2. Tạo role mà Lambda được phép assume (trust policy)
+aws iam create-role --role-name demo-lambda-role --assume-role-policy-document '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"Service":"lambda.amazonaws.com"},"Action":"sts:AssumeRole"}]}'
+
+# 3. Gắn inline policy: chỉ đọc bucket demo-bucket (least privilege)
+aws iam put-role-policy --role-name demo-lambda-role --policy-name s3-read --policy-document '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":["s3:GetObject","s3:ListBucket"],"Resource":["arn:aws:s3:::demo-bucket","arn:aws:s3:::demo-bucket/*"]}]}'
+
+# 4. Xem lại
+aws iam get-role --role-name demo-lambda-role --query 'Role.Arn' --output text
+aws iam list-role-policies --role-name demo-lambda-role
+aws iam get-role-policy --role-name demo-lambda-role --policy-name s3-read
+aws iam list-roles --query 'Roles[].RoleName'
+
+# 5. Gắn managed policy có sẵn của AWS (thay vì inline)
+aws iam attach-role-policy --role-name demo-lambda-role --policy-arn arn:aws:iam::aws:policy/ReadOnlyAccess
+aws iam list-attached-role-policies --role-name demo-lambda-role
+aws iam detach-role-policy --role-name demo-lambda-role --policy-arn arn:aws:iam::aws:policy/ReadOnlyAccess
+
+# Dọn dẹp — đã comment để chạy cả file không xoá mất resource.
+# Muốn xoá: bỏ dấu # ở các dòng dưới rồi chạy, hoặc chạy ./cleanup.sh
+# aws iam delete-role-policy --role-name demo-lambda-role --policy-name s3-read
+# aws iam delete-role --role-name demo-lambda-role

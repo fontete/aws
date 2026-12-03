@@ -1,0 +1,32 @@
+# 10 · CloudWatch Logs, Metrics, Alarms — chạy lần lượt từng dòng
+export AWS_PROFILE=localstack
+
+# 1. Log group (giữ 7 ngày) + stream
+aws logs create-log-group --log-group-name /demo/app
+aws logs put-retention-policy --log-group-name /demo/app --retention-in-days 7
+aws logs create-log-stream --log-group-name /demo/app --log-stream-name instance-1
+
+# 2. Ghi log JSON (timestamp tính bằng mili giây)
+NOW=$(($(date +%s) * 1000))
+aws logs put-log-events --log-group-name /demo/app --log-stream-name instance-1 --log-events "[{\"timestamp\":$NOW,\"message\":\"{\\\"level\\\":\\\"INFO\\\",\\\"msg\\\":\\\"order created\\\"}\"},{\"timestamp\":$((NOW+1)),\"message\":\"{\\\"level\\\":\\\"ERROR\\\",\\\"msg\\\":\\\"payment failed\\\"}\"}]"
+
+# 3. Đọc / lọc / tail log
+aws logs get-log-events --log-group-name /demo/app --log-stream-name instance-1 --query 'events[].message'
+aws logs filter-log-events --log-group-name /demo/app --filter-pattern '{ $.level = "ERROR" }' --query 'events[].message'
+aws logs tail /demo/app --since 10m
+aws logs tail /aws/lambda/demo-hello --follow --since 10m
+
+# 4. Alarm khi metric OrdersFailed > 0
+aws cloudwatch put-metric-alarm --alarm-name demo-orders-failed --namespace Demo --metric-name OrdersFailed --statistic Sum --period 60 --evaluation-periods 1 --threshold 0 --comparison-operator GreaterThanThreshold --treat-missing-data notBreaching
+
+# 5. Đẩy custom metric
+aws cloudwatch put-metric-data --namespace Demo --metric-name OrdersFailed --value 1
+
+# 6. Xem alarm (chuyển ALARM sau ~1 phút)
+aws cloudwatch describe-alarms --alarm-names demo-orders-failed --query 'MetricAlarms[].{alarm:AlarmName,state:StateValue}' --output table
+aws cloudwatch list-metrics --namespace Demo
+
+# Dọn dẹp — đã comment để chạy cả file không xoá mất resource.
+# Muốn xoá: bỏ dấu # ở các dòng dưới rồi chạy, hoặc chạy ./cleanup.sh
+# aws logs delete-log-group --log-group-name /demo/app
+# aws cloudwatch delete-alarms --alarm-names demo-orders-failed

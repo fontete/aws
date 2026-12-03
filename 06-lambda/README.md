@@ -31,12 +31,6 @@ Demo này dùng CLI để thấy từng bước. Dự án thật nên dùng **SA
 Mỗi function chạy trong một container Docker riêng mà LocalStack tự tạo, nên lần invoke đầu tiên chậm (kéo image runtime).
 Xem log: `lstk logs --follow` hoặc `aws logs tail /aws/lambda/<tên> --follow`.
 
-## Lệnh hay dùng
+## Lệnh CLI
 
-```bash
-aws lambda create-function --function-name f --runtime python3.12 --handler handler.handler \
-  --zip-file fileb://function.zip --role arn:aws:iam::000000000000:role/r
-aws lambda invoke --function-name f --payload '{"name":"An"}' --cli-binary-format raw-in-base64-out out.json
-aws lambda update-function-code --function-name f --zip-file fileb://function.zip
-aws lambda update-function-configuration --function-name f --environment 'Variables={STAGE=dev}'
-```
+Từng lệnh, chạy lần lượt từng dòng: [cli.txt](cli.txt).

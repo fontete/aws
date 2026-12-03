@@ -26,12 +26,6 @@ Ngoài ra: **X-Ray** (tracing phân tán), **CloudTrail** (nhật ký *ai đã g
 Bản 2026.11 bỏ qua `--filter-pattern` của `filter-log-events` (trả về mọi dòng), nên `demo.sh` lọc thêm bằng `jq`.
 Alarm cần một chu kỳ đánh giá (~1 phút) mới chuyển `OK → ALARM`.
 
-## Lệnh hay dùng
+## Lệnh CLI
 
-```bash
-aws logs tail /aws/lambda/demo-hello --follow --since 10m
-aws logs filter-log-events --log-group-name /aws/lambda/demo-hello --filter-pattern ERROR
-aws logs put-retention-policy --log-group-name /aws/lambda/demo-hello --retention-in-days 14
-aws cloudwatch put-metric-data --namespace Demo --metric-name Orders --value 1
-aws cloudwatch put-metric-alarm ...   # xem demo.sh
-```
+Từng lệnh, chạy lần lượt từng dòng: [cli.txt](cli.txt).

@@ -1,0 +1,24 @@
+# 12 · CloudFormation — chạy lần lượt từng dòng, đứng ở thư mục gốc repo
+export AWS_PROFILE=localstack
+
+# 1. Kiểm tra template trước
+aws cloudformation validate-template --template-body file://12-cloudformation/stack.yaml
+
+# 2. Deploy (tạo mới hoặc cập nhật)
+aws cloudformation deploy --stack-name demo-stack --template-file 12-cloudformation/stack.yaml --parameter-overrides Stage=dev --no-fail-on-empty-changeset
+
+# 3. Outputs và resource đã tạo
+aws cloudformation describe-stacks --stack-name demo-stack --query 'Stacks[0].Outputs[].{key:OutputKey,value:OutputValue}' --output table
+aws cloudformation list-stack-resources --stack-name demo-stack --query 'StackResourceSummaries[].{logical:LogicalResourceId,type:ResourceType,status:ResourceStatus}' --output table
+
+# 4. Lịch sử sự kiện (xem khi deploy lỗi)
+aws cloudformation describe-stack-events --stack-name demo-stack --max-items 10
+
+# 5. Xem trước thay đổi bằng change set (không áp dụng)
+aws cloudformation deploy --stack-name demo-stack --template-file 12-cloudformation/stack.yaml --parameter-overrides Stage=dev --no-execute-changeset
+
+# Dọn dẹp — đã comment để chạy cả file không xoá mất resource.
+# Muốn xoá: bỏ dấu # ở các dòng dưới rồi chạy, hoặc chạy ./cleanup.sh
+# aws s3 rm s3://demo-cfn-uploads-dev --recursive
+# aws cloudformation delete-stack --stack-name demo-stack
+# aws cloudformation wait stack-delete-complete --stack-name demo-stack

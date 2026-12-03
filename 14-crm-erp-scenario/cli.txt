@@ -1,0 +1,37 @@
+# 14 · Kịch bản CRM-ERP — chạy lần lượt từng dòng, đứng trong thư mục 14-crm-erp-scenario
+# Mô tả kịch bản: KICH-BAN.txt
+cd 14-crm-erp-scenario
+export AWS_PROFILE=localstack
+
+# 1. Dựng hệ thống (chạy lại nhiều lần được)
+./deploy.sh
+
+# 2. Nạp dữ liệu mẫu (kho + khách C001)
+./seed.sh
+
+# 3. Lấy URL của API
+API=$(source ../lib/common.sh; source names.sh; api_url)
+echo "$API"
+
+# 4. Đặt đơn còn hàng → CONFIRMED
+curl -s -X POST "$API/orders" -H 'Content-Type: application/json' -d '{"customer_id":"C001","items":[{"sku":"SKU-001","qty":1}]}'
+
+# 5. Xem đơn (thay ORD-xxxx bằng order_id vừa nhận)
+curl -s "$API/orders/ORD-xxxx" | jq
+
+# 6. Kiểm tra tồn kho và hồ sơ khách
+aws dynamodb get-item --table-name crm-erp-inventory --key '{"sku":{"S":"SKU-001"}}' --query Item.stock.N --output text
+aws dynamodb get-item --table-name crm-erp-customers --key '{"customer_id":{"S":"C001"}}'
+
+# 7. Xem log từng hệ thống
+aws logs tail /aws/lambda/crm-erp-order-api --since 10m
+aws logs tail /aws/lambda/crm-erp-erp-inventory --since 10m
+aws logs tail /aws/lambda/crm-erp-order-status --since 10m
+aws logs tail /aws/lambda/crm-erp-crm-customer --since 10m
+
+# 8. Chạy toàn bộ kịch bản tự động, có kiểm tra kết quả
+./run-scenario.sh
+
+# Dọn dẹp — đã comment để chạy cả file không xoá mất resource.
+# Muốn xoá: bỏ dấu # ở các dòng dưới rồi chạy, hoặc chạy ./cleanup.sh
+# ./cleanup.sh

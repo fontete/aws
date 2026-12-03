@@ -75,7 +75,8 @@ Thử thay đổi: đổi `big_order_threshold` rồi xem plan:
 
 ```bash
 terraform plan -var big_order_threshold=500000
-terraform apply -var stage=staging          # dựng nguyên bộ thứ hai tên tf-staging-*
+terraform workspace new staging            # state riêng cho môi trường thứ hai
+terraform apply -var stage=staging          # dựng bộ tf-staging-*, không đụng tf-dev-*
 ```
 
 ## Ghi chú
@@ -84,3 +85,7 @@ terraform apply -var stage=staging          # dựng nguyên bộ thứ hai tên
   State của Terraform chứa mọi thuộc tính dạng **plain text**, nên không commit `terraform.tfstate` (đã `.gitignore`).
 - **`force_destroy = true` và `recovery_window_in_days = 0`:** giúp `destroy` xoá sạch khi học. Ở production phải bỏ đi.
 - **`.terraform.lock.hcl`:** nên commit file này để cả nhóm dùng cùng version provider.
+
+## Lệnh CLI
+
+Từng lệnh, chạy lần lượt từng dòng: [cli.txt](cli.txt).

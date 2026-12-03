@@ -1,0 +1,30 @@
+# 09 · Secrets Manager & SSM Parameter Store — chạy lần lượt từng dòng
+export AWS_PROFILE=localstack
+
+# --- SSM Parameter Store: cấu hình dạng cây ---
+# 1. Ghi tham số
+aws ssm put-parameter --name /demo/dev/db/host --value db.local --type String --overwrite
+aws ssm put-parameter --name /demo/dev/db/port --value 5432 --type String --overwrite
+aws ssm put-parameter --name /demo/dev/db/password --value fake-pass --type SecureString --overwrite
+
+# 2. Đọc 1 tham số / cả cây / có giải mã
+aws ssm get-parameter --name /demo/dev/db/host --query Parameter.Value --output text
+aws ssm get-parameters-by-path --path /demo/dev --recursive --query 'Parameters[].{name:Name,type:Type,value:Value}' --output table
+aws ssm get-parameter --name /demo/dev/db/password --with-decryption --query Parameter.Value --output text
+
+# --- Secrets Manager: bí mật dạng JSON ---
+# 3. Tạo secret
+aws secretsmanager create-secret --name demo/dev/payment --secret-string '{"provider":"fake-pay","api_key":"test_123"}'
+
+# 4. Đọc secret, lấy 1 trường
+aws secretsmanager get-secret-value --secret-id demo/dev/payment --query SecretString --output text
+aws secretsmanager get-secret-value --secret-id demo/dev/payment --query SecretString --output text | jq -r .provider
+
+# 5. Đổi giá trị (tạo version mới)
+aws secretsmanager put-secret-value --secret-id demo/dev/payment --secret-string '{"provider":"fake-pay","api_key":"test_456"}'
+aws secretsmanager list-secret-version-ids --secret-id demo/dev/payment
+
+# Dọn dẹp — đã comment để chạy cả file không xoá mất resource.
+# Muốn xoá: bỏ dấu # ở các dòng dưới rồi chạy, hoặc chạy ./cleanup.sh
+# aws ssm delete-parameters --names /demo/dev/db/host /demo/dev/db/port /demo/dev/db/password
+# aws secretsmanager delete-secret --secret-id demo/dev/payment --force-delete-without-recovery

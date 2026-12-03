@@ -24,11 +24,6 @@ Mỗi `Task` có `Retry` (thử lại với backoff) và `Catch` (bắt lỗi, c
 Một Lambda gọi lần lượt 5 service phải tự lo retry, timeout 15 phút, trạng thái khi chết giữa chừng.
 Step Functions tách từng bước, nhìn được luồng trên giao diện, và mẫu **saga** (bước bù trừ khi lỗi) dễ viết hơn.
 
-## Lệnh hay dùng
+## Lệnh CLI
 
-```bash
-aws stepfunctions create-state-machine --name flow --definition file://flow.json --role-arn $ROLE
-aws stepfunctions start-execution --state-machine-arn $SM --input '{"total":5}'
-aws stepfunctions describe-execution --execution-arn $EXEC
-aws stepfunctions get-execution-history --execution-arn $EXEC
-```
+Từng lệnh, chạy lần lượt từng dòng: [cli.txt](cli.txt).

@@ -12,7 +12,7 @@ open 00-setup/README.md
 # 2. Kiểm tra môi trường
 ./00-setup/check.sh
 
-# 3. Chạy từng bài
+# 3. Chạy từng bài: gõ tay từng lệnh trong NN-<service>/cli.txt, hoặc chạy script
 ./02-s3/demo.sh
 ./02-s3/cleanup.sh
 
@@ -42,6 +42,7 @@ Xem resource vừa tạo trên web: <https://app.localstack.cloud> → Resource 
 | 12 | [12-cloudformation](12-cloudformation) | CloudFormation | Infrastructure as Code, stack |
 | 13 | [13-terraform](13-terraform) | Terraform | Dựng lại bài 01–11 bằng `.tf`, plan/apply/destroy, chạy được cả trên AWS thật |
 | 14 | [14-crm-erp-scenario](14-crm-erp-scenario) | Kết hợp nhiều service | Kịch bản CRM-ERP: đặt hàng → giữ kho → xác nhận → cập nhật khách ([KICH-BAN.txt](14-crm-erp-scenario/KICH-BAN.txt)) |
+| 15 | [15-ec2-ssh](15-ec2-ssh) | EC2 | Key pair, security group, SSH / SSM Session Manager / Instance Connect, kèm lệnh cho AWS thật |
 
 Bài 07 dùng function của bài 06. Bài 13 cần cài `terraform` (nếu chưa có thì script tự bỏ qua). Các bài khác chạy độc lập.
 
@@ -124,7 +125,7 @@ Một ứng dụng web điển hình trên AWS:
 ```
 lib/common.sh        helper dùng chung: profile localstack, kiểm tra LocalStack đang chạy
 00-setup/            hướng dẫn cài đặt + check.sh
-NN-<service>/        README.md · demo.sh · cleanup.sh (+ file phụ nếu cần)
+NN-<service>/        README.md (giải thích) · cli.txt (lệnh CLI từng dòng) · demo.sh · cleanup.sh
 scripts/             run-all.sh, cleanup-all.sh
 ```
 
