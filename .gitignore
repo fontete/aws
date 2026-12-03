@@ -4,3 +4,10 @@
 out.json
 .DS_Store
 __pycache__/
+
+# Terraform: keep .terraform.lock.hcl, ignore local state and build output
+.terraform/
+*.tfstate
+*.tfstate.*
+crash.log
+13-terraform/.build/

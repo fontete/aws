@@ -40,8 +40,9 @@ Xem resource vừa tạo trên web: <https://app.localstack.cloud> → Resource 
 | 10 | [10-cloudwatch-logs](10-cloudwatch-logs) | CloudWatch | Log có cấu trúc, metric, alarm |
 | 11 | [11-step-functions](11-step-functions) | Step Functions | State machine, Choice, retry/catch |
 | 12 | [12-cloudformation](12-cloudformation) | CloudFormation | Infrastructure as Code, stack |
+| 13 | [13-terraform](13-terraform) | Terraform | Dựng lại bài 01–11 bằng `.tf`, plan/apply/destroy, chạy được cả trên AWS thật |
 
-Bài 07 dùng function của bài 06. Các bài khác chạy độc lập.
+Bài 07 dùng function của bài 06. Bài 13 cần cài `terraform` (nếu chưa có thì script tự bỏ qua). Các bài khác chạy độc lập.
 
 ## Bản đồ các service phổ biến
 
