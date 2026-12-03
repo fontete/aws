@@ -1,0 +1,26 @@
+{
+  "Comment": "Order approval: big orders need manual review, small ones are auto-approved.",
+  "StartAt": "CheckTotal",
+  "States": {
+    "CheckTotal": {
+      "Type": "Choice",
+      "Choices": [
+        { "Variable": "$.total", "NumericGreaterThan": 1000000, "Next": "ManualReview" }
+      ],
+      "Default": "AutoApprove"
+    },
+    "AutoApprove": {
+      "Type": "Pass",
+      "Result": "approved",
+      "ResultPath": "$.status",
+      "Next": "Done"
+    },
+    "ManualReview": {
+      "Type": "Pass",
+      "Result": "needs_review",
+      "ResultPath": "$.status",
+      "Next": "Done"
+    },
+    "Done": { "Type": "Succeed" }
+  }
+}
